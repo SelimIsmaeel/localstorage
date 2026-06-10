@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>E-File Management System</title>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: Arial, sans-serif;
+        }
+
+        body {
+            background: #f4f6f9;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: auto;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        .dashboard {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .card {
+            background: #fff;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, .1);
+            text-align: center;
+        }
+
+        .card h3 {
+            color: #555;
+        }
+
+        .card p {
+            font-size: 24px;
+            font-weight: bold;
+            margin-top: 10px;
+        }
+
+        .form-container {
+            background: #fff;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, .1);
+            margin-bottom: 20px;
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 10px;
+        }
+
+        input,
+        select {
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+        }
+
+        button {
+            padding: 10px;
+            border: none;
+            cursor: pointer;
+            border-radius: 5px;
+        }
+
+        .btn-primary {
+            background: #841BC8;
+            color: #fff;
+        }
+
+        .btn-view {
+            background: green;
+            color: #fff;
+        }
+
+        .btn-edit {
+            background: #ffc107;
+        }
+
+        .btn-delete {
+            background: #dc3545;
+            color: #fff;
+        }
+
+        .search-box {
+            width: 100%;
+            margin-bottom: 15px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background: #fff;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, .1);
+        }
+
+        th,
+        td {
+            border: 1px solid #ddd;
+            padding: 10px;
+            text-align: left;
+        }
+
+        th {
+            background: #841BC8;
+            color: white;
+        }
+
+        .actions {
+            display: flex;
+            gap: 5px;
+        }
+
+        @media(max-width:768px) {
+            table {
+                display: block;
+                overflow-x: auto;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="container">
+
+        <div class="header">
+            <h1>E-File Management System</h1>
+        </div>
+
+        <div class="dashboard">
+            <div class="card">
+                <h3>Total Files</h3>
+                <p id="totalFiles">0</p>
+            </div>
+        </div>
+
+        <div class="form-container">
+            <form id="fileForm">
+                <div class="form-grid">
+
+                    <input type="text" id="fileNo" placeholder="File Number" required>
+
+                    <input type="text" id="fileName" placeholder="File Name" required>
+
+                    <input type="text" id="department" placeholder="Department" required>
+
+                    <select id="category">
+                        <option>Academic</option>
+                        <option>Administrative</option>
+                        <option>Financial</option>
+                        <option>HR Records</option>
+                    </select>
+
+                    <select id="status">
+                        <option>Pending</option>
+                        <option>In Review</option>
+                        <option>Approved</option>
+                        <option>Archived</option>
+                    </select>
+
+                    <input type="file" id="fileUpload" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png">
+
+                </div>
+
+                <br>
+
+                <button class="btn-primary" type="submit">
+                    Save File
+                </button>
+
+            </form>
+        </div>
+
+        <input type="text" id="searchInput" class="search-box" placeholder="Search files...">
+
+        <table>
+
+            <thead>
+                <tr>
+                    <th>File No</th>
+                    <th>File Name</th>
+                    <th>Department</th>
+                    <th>Category</th>
+                    <th>Status</th>
+                    <th>Uploaded File</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+
+            <tbody id="fileList"></tbody>
+
+        </table>
+
+    </div>
+
+    <script>
+
+        let files =
+            JSON.parse(localStorage.getItem("files")) || [];
+
+        let editIndex = -1;
+
+        const form = document.getElementById("fileForm");
+        const fileList = document.getElementById("fileList");
+        const totalFiles = document.getElementById("totalFiles");
+        const searchInput = document.getElementById("searchInput");
+
+        renderFiles();
+
+        form.addEventListener("submit", function (e) {
+
+            e.preventDefault();
+
+            const uploaded =
+                document.getElementById("fileUpload").files[0];
+
+            const fileData = {
+                fileNo: document.getElementById("fileNo").value,
+                fileName: document.getElementById("fileName").value,
+                department: document.getElementById("department").value,
+                category: document.getElementById("category").value,
+                status: document.getElementById("status").value,
+                uploadedFile: uploaded ? uploaded.name : "No File",
+                fileURL: uploaded ? URL.createObjectURL(uploaded) : ""
+
+            };
+
+            if (editIndex === -1) {
+                files.push(fileData);
+            } else {
+                files[editIndex] = fileData;
+                editIndex = -1;
+            }
+
+            saveData();
+            form.reset();
+        });
+
+        function renderFiles() {
+
+            fileList.innerHTML = "";
+
+            files.forEach((file, index) => {
+
+                fileList.innerHTML += `
+        <tr>
+            <td>${file.fileNo}</td>
+            <td>${file.fileName}</td>
+            <td>${file.department}</td>
+            <td>${file.category}</td>
+            <td>${file.status}</td>
+            <td>${file.uploadedFile}</td>
+
+            <td>
+                <div class="actions">
+                    <button
+                    class="btn-view"
+                    onclick="viewFile(${index})">
+                    View
+                    </button>
+
+                    <button
+                    class="btn-edit"
+                    onclick="editFile(${index})">
+                    Edit
+                    </button>
+
+                    <button
+                    class="btn-delete"
+                    onclick="deleteFile(${index})">
+                    Delete
+                    </button>
+                </div>
+            </td>
+        </tr>
+        `;
+            });
+
+            totalFiles.textContent = files.length;
+        }
+
+        function saveData() {
+            localStorage.setItem(
+                "files",
+                JSON.stringify(files)
+            );
+            renderFiles();
+        }
+
+        function viewFile(index) {
+            const file = files[index];
+            if (file.fileURL) {
+                window.open(file.fileURL, "_blank");
+            } else {
+                alert("No file uploaded.");
+            }
+
+        }
+        console.log(viewFile());
+
+
+        function deleteFile(index) {
+
+            if (confirm("Delete this file?")) {
+
+                files.splice(index, 1);
+
+                saveData();
+            }
+        }
+
+        function editFile(index) {
+
+            const file = files[index];
+
+            document.getElementById("fileNo").value =
+                file.fileNo;
+
+            document.getElementById("fileName").value =
+                file.fileName;
+
+            document.getElementById("department").value =
+                file.department;
+
+            document.getElementById("category").value =
+                file.category;
+
+            document.getElementById("status").value =
+                file.status;
+
+            editIndex = index;
+        }
+
+        searchInput.addEventListener("keyup", function () {
+
+            const value =
+                this.value.toLowerCase();
+
+            const rows =
+                document.querySelectorAll("#fileList tr");
+
+            rows.forEach(row => {
+
+                row.style.display =
+                    row.textContent.toLowerCase().includes(value)
+                        ? ""
+                        : "none";
+            });
+
+        });
+
+    </script>
+</body>
+
+</html>
